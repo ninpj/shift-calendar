@@ -23,16 +23,19 @@
 `index.html` 裡搜尋 `var DEF=`：
 
 ```js
-var DEF={dS:"08:00",dE:"18:00",nS:"18:00",nE:"08:00",dT:"日更",nT:"夜更"};
+var DEF={dS:"08:00",dE:"18:00",nS:"18:00",nE:"08:00",dT:"日更",nT:"夜更",hPick:"xmas"};
 ```
 
-`dS`/`dE` = 日更開始／結束，`nS`/`nE` = 夜更開始／結束，`dT`/`nT` = 行事曆上顯示的標題。
+`dS`/`dE` = 日更開始／結束，`nS`/`nE` = 夜更開始／結束，`dT`/`nT` = 行事曆上顯示的標題。`hPick` = 冬節或聖誕節（`ws` 或 `xmas`），由僱主選擇其中一日為法定假日。
 結束時間早於（或等於）開始時間，會自動當成翌日結束。
+每個法定假日（勞工假）會在該月工時加 10 小時；日子和班次仍可照常標記。
+月曆格會顯示上月／下月溢出日子，但該月的更數和工時只計顯示月份內的日子。
 注意：已經在手機上改過設定的，手機上的設定優先；要套用新預設，在設定裡手動改回，或清除該網站資料。
 
 **改文字、顏色**
 - 畫面文字：`index.html` 的 `<main>` 區塊。
-- 顏色：`index.html` 最上面 `:root{ ... }`（`--day` 日更色、`--night` 夜更色）。
+- 顏色：`index.html` 最上面 `:root{ ... }`（`--day` 日更色、`--night` 夜更色、`--holi` 勞工假色）。
+- 法定假日：`index.html` 裡搜尋 `var HOLIDAYS=`。日期來自勞工處公布的法定假日（2020–2027）。
 - App 名稱：`manifest.webmanifest` 的 `name` / `short_name`，以及 `index.html` 的 `apple-mobile-web-app-title`。
 
 ## 怎樣更新網站
@@ -51,4 +54,5 @@ git add -A && git commit -m "說明改了什麼" && git push
 - 時間用 floating time（`DTSTART:20261031T180000`，不加 `Z`、不加 `TZID`），手機照當地時間顯示。
 - 夜更結束日用 `Date.setDate(+1)` 算，自動處理月底→下月 1 號、12/31→翌年 1/1、閏年 2/29。
 - UID 只按日期（`shift-YYYY-MM-DD@roster-tool`），同一天改班次後重新匯入，支援的行事曆會更新該筆而非重複。
+- 法定假日以全日事件匯出（`DTSTART;VALUE=DATE`），UID 為 `holiday-YYYY-MM-DD@roster-tool`。
 - iPhone 上「下載」按鈕改用 `data:text/calendar` 開啟（blob 下載在 iOS 不會叫出行事曆）；另有「分享／存到檔案」作後備。

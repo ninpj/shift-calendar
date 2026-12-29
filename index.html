@@ -15,14 +15,14 @@
 :root{
   --bg:#eef1f4; --panel:#ffffff; --ink:#1d2430; --muted:#6b7584; --line:#d9dee5;
   --day:#f2b632; --day-ink:#4a3300; --night:#2f3a8f; --night-ink:#ffffff;
-  --weekend:#f6f0fa;
+  --weekend:#f6f0fa; --holi:#c62828; --holi-bg:#fdecea;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#14171c; --panel:#1d2128; --ink:#e8ebf0; --muted:#98a1ae; --line:#2e343d;
-    --weekend:#241f2b; --night:#5664d6;
+    --weekend:#241f2b; --night:#5664d6; --holi:#ff8a80; --holi-bg:#3a2224;
   }
 }
 *,*::before,*::after{box-sizing:inherit}
@@ -50,6 +50,15 @@ button{font:inherit;cursor:pointer}
 .cell .tag{font-size:.68rem;font-weight:700;letter-spacing:.02em;min-height:1em}
 .cell.day{background:var(--day);color:var(--day-ink)}
 .cell.night{background:var(--night);color:var(--night-ink)}
+.cell.holi:not(.day):not(.night){background:var(--holi-bg);color:var(--holi)}
+.cell.holi .tag{color:inherit}
+.cell.day.holi,.cell.night.holi{box-shadow:inset 0 0 0 2px var(--holi)}
+.cell.choice:not(.day):not(.night):not(.holi){box-shadow:inset 0 0 0 1px dashed var(--holi);color:var(--holi)}
+.hols{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:.9rem}
+.hols h2{font-size:.95rem;margin:0 0 6px;font-weight:700}
+.hols ul{margin:0;padding:0 0 0 1.2em}
+.hols li{margin:2px 0}
+.hols .muted{color:var(--muted)}
 .cell:focus-visible,.nav:focus-visible,.primary:focus-visible,.ghost:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
 .legend{display:flex;gap:14px;font-size:.85rem;color:var(--muted);margin:10px 2px 16px;flex-wrap:wrap}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
@@ -62,7 +71,7 @@ button{font:inherit;cursor:pointer}
 details{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 summary{cursor:pointer;font-weight:600}
 .row{display:grid;grid-template-columns:4.5em 1fr 1fr;gap:8px;align-items:center;margin-top:10px}
-.row input{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row input,.row select{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .small{font-size:.8rem;color:var(--muted);margin-top:8px}
 .msg{min-height:1.4em;font-size:.9rem;color:var(--muted);margin-top:10px}
 @media (prefers-reduced-motion: reduce){.cell{transition:none}}
@@ -71,7 +80,7 @@ summary{cursor:pointer;font-weight:600}
 <body>
 <main>
   <h1>更表轉行事曆</h1>
-  <p class="hint">點日子切換：日更 → 夜更 → 休息。選好後下載，匯入手機或 Google 行事曆。</p>
+  <p class="hint">點日子切換：日更 → 夜更 → 休息。選好後下載，匯入手機或 Google 行事曆。香港法定假日（勞工假）會標在日子上，每個勞工假在該月工時加 10 小時。月結只計該月日子。</p>
 
   <div class="monthbar">
     <button class="nav" id="prev" aria-label="上個月">‹</button>
@@ -85,7 +94,10 @@ summary{cursor:pointer;font-weight:600}
     <span><span class="sw" style="background:var(--day)"></span>日更</span>
     <span><span class="sw" style="background:var(--night)"></span>夜更</span>
     <span><span class="sw" style="background:var(--weekend);border:1px solid var(--line)"></span>週末</span>
+    <span><span class="sw" style="background:var(--holi-bg);border:1px solid var(--holi)"></span>勞工假</span>
   </div>
+
+  <div class="hols" id="hols" hidden></div>
 
   <div class="summary" id="summary"></div>
 
@@ -103,13 +115,14 @@ summary{cursor:pointer;font-weight:600}
     <div class="row"><span>日更</span><input type="time" id="dS"><input type="time" id="dE"></div>
     <div class="row"><span>夜更</span><input type="time" id="nS"><input type="time" id="nE"></div>
     <div class="row"><span>標題</span><input id="dT" aria-label="日更標題"><input id="nT" aria-label="夜更標題"></div>
-    <p class="small">結束時間比開始早，會自動當成翌日。設定會記在這部裝置上。</p>
+    <div class="row"><span>勞工假</span><select id="hPick" aria-label="冬節或聖誕節"><option value="ws">冬節</option><option value="xmas">聖誕節</option></select><span></span></div>
+    <p class="small">結束時間比開始早，會自動當成翌日。冬節或聖誕節由僱主選擇其中一日為法定假日。設定會記在這部裝置上。</p>
   </details>
 </main>
 
 <script>
 (function(){
-  var DEF={dS:"08:00",dE:"18:00",nS:"18:00",nE:"08:00",dT:"日更",nT:"夜更"};
+  var DEF={dS:"08:00",dE:"18:00",nS:"18:00",nE:"08:00",dT:"日更",nT:"夜更",hPick:"xmas"};
   var cfg=Object.assign({},DEF);
   try{var s=localStorage.getItem("roster-cfg");if(s)Object.assign(cfg,JSON.parse(s));}catch(e){}
   Object.keys(DEF).forEach(function(k){
@@ -129,6 +142,68 @@ summary{cursor:pointer;font-weight:600}
   function key(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
   function hrs(a,b){var p=a.split(":"),q=b.split(":");var s=+p[0]*60+ +p[1],e=+q[0]*60+ +q[1];if(e<=s)e+=1440;return (e-s)/60}
 
+  // 勞工處公布的法定假日（2020–2027）。冬節／聖誕節由僱主選擇，用 {ws,xmas} 表示。
+  var HOLIDAYS={
+    "2020-01-01":"1月1日","2020-01-25":"農曆年初一","2020-01-27":"農曆年初三","2020-01-28":"農曆年初四",
+    "2020-04-04":"清明節","2020-05-01":"勞動節","2020-06-25":"端午節","2020-07-01":"香港特別行政區成立紀念日",
+    "2020-10-01":"國慶日","2020-10-02":"中秋節翌日","2020-10-25":"重陽節",
+    "2020-12-21":{ws:1},"2020-12-25":{xmas:1},
+    "2021-01-01":"1月1日","2021-02-12":"農曆年初一","2021-02-13":"農曆年初二","2021-02-15":"農曆年初四",
+    "2021-04-04":"清明節","2021-05-01":"勞動節","2021-06-14":"端午節","2021-07-01":"香港特別行政區成立紀念日",
+    "2021-09-22":"中秋節翌日","2021-10-01":"國慶日","2021-10-14":"重陽節",
+    "2021-12-21":{ws:1},"2021-12-25":{xmas:1},
+    "2022-01-01":"1月1日","2022-02-01":"農曆年初一","2022-02-02":"農曆年初二","2022-02-03":"農曆年初三",
+    "2022-04-05":"清明節","2022-05-01":"勞動節","2022-05-08":"佛誕","2022-06-03":"端午節",
+    "2022-07-01":"香港特別行政區成立紀念日","2022-09-12":"中秋節後第二日","2022-10-01":"國慶日","2022-10-04":"重陽節",
+    "2022-12-22":{ws:1},"2022-12-25":{xmas:1},
+    "2023-01-01":"1月1日","2023-01-23":"農曆年初二","2023-01-24":"農曆年初三","2023-01-25":"農曆年初四",
+    "2023-04-05":"清明節","2023-05-01":"勞動節","2023-05-26":"佛誕","2023-06-22":"端午節",
+    "2023-07-01":"香港特別行政區成立紀念日","2023-09-30":"中秋節翌日","2023-10-01":"國慶日","2023-10-23":"重陽節",
+    "2023-12-22":{ws:1},"2023-12-25":{xmas:1},
+    "2024-01-01":"1月1日","2024-02-10":"農曆年初一","2024-02-12":"農曆年初三","2024-02-13":"農曆年初四",
+    "2024-04-04":"清明節","2024-05-01":"勞動節","2024-05-15":"佛誕","2024-06-10":"端午節",
+    "2024-07-01":"香港特別行政區成立紀念日","2024-09-18":"中秋節翌日","2024-10-01":"國慶日","2024-10-11":"重陽節",
+    "2024-12-21":{ws:1},"2024-12-25":{xmas:1},"2024-12-26":"聖誕節後第一個周日",
+    "2025-01-01":"1月1日","2025-01-29":"農曆年初一","2025-01-30":"農曆年初二","2025-01-31":"農曆年初三",
+    "2025-04-04":"清明節","2025-05-01":"勞動節","2025-05-05":"佛誕","2025-05-31":"端午節",
+    "2025-07-01":"香港特別行政區成立紀念日","2025-10-01":"國慶日","2025-10-07":"中秋節翌日","2025-10-29":"重陽節",
+    "2025-12-21":{ws:1},"2025-12-25":{xmas:1},"2025-12-26":"聖誕節後第一個周日",
+    "2026-01-01":"1月1日","2026-02-17":"農曆年初一","2026-02-18":"農曆年初二","2026-02-19":"農曆年初三",
+    "2026-04-05":"清明節","2026-04-06":"復活節星期一","2026-05-01":"勞動節","2026-05-24":"佛誕",
+    "2026-06-19":"端午節","2026-07-01":"香港特別行政區成立紀念日","2026-09-26":"中秋節翌日","2026-10-01":"國慶日",
+    "2026-10-18":"重陽節","2026-12-22":{ws:1},"2026-12-25":{xmas:1},"2026-12-26":"聖誕節後第一個周日",
+    "2027-01-01":"1月1日","2027-02-06":"農曆年初一","2027-02-08":"農曆年初三","2027-02-09":"農曆年初四",
+    "2027-03-29":"復活節星期一","2027-04-05":"清明節","2027-05-01":"勞動節","2027-05-13":"佛誕",
+    "2027-06-09":"端午節","2027-07-01":"香港特別行政區成立紀念日","2027-09-16":"中秋節翌日","2027-10-01":"國慶日",
+    "2027-10-08":"重陽節","2027-12-22":{ws:1},"2027-12-25":{xmas:1},"2027-12-27":"聖誕節後第一個周日"
+  };
+  var HOLI_SHORT={
+    "1月1日":"1月1日","農曆年初一":"年初一","農曆年初二":"年初二","農曆年初三":"年初三","農曆年初四":"年初四",
+    "清明節":"清明節","復活節星期一":"復活一","勞動節":"勞動節","佛誕":"佛誕","端午節":"端午",
+    "香港特別行政區成立紀念日":"成立日","中秋節翌日":"中秋翌","中秋節後第二日":"中秋後","國慶日":"國慶",
+    "重陽節":"重陽","冬節":"冬節","聖誕節":"聖誕","聖誕節後第一個周日":"聖誕翌"
+  };
+  function holidayInfo(k){
+    var h=HOLIDAYS[k]; if(!h) return null;
+    if(typeof h==="string") return {name:h, labour:true, choice:false};
+    var pick=cfg.hPick==="ws"?"ws":"xmas";
+    if(h[pick]) return {name:pick==="ws"?"冬節":"聖誕節", labour:true, choice:true};
+    return {name:h.ws?"冬節":"聖誕節", labour:false, choice:true};
+  }
+  function labourHoliday(k){var h=holidayInfo(k); return h&&h.labour?h:null}
+  function monthHolidayYearsKnown(year){return year>=2020&&year<=2027}
+  function holidaysInMonth(year,month){
+    var out=[], last=new Date(year,month+1,0).getDate();
+    for(var i=1;i<=last;i++){
+      var k=year+"-"+pad(month+1)+"-"+pad(i), info=holidayInfo(k);
+      if(info) out.push({key:k,day:i,info:info});
+    }
+    return out;
+  }
+  function labourHolidaysInMonth(year,month){
+    return holidaysInMonth(year,month).filter(function(x){return x.info.labour});
+  }
+
   function visibleDates(){
     var first=new Date(y,m,1), start=new Date(y,m,1-first.getDay());
     var last=new Date(y,m+1,0), end=new Date(y,m+1,0+(6-last.getDay()));
@@ -142,20 +217,39 @@ summary{cursor:pointer;font-weight:600}
     ["日","一","二","三","四","五","六"].forEach(function(w){var e=document.createElement("div");e.className="wd";e.textContent=w;grid.appendChild(e);});
     var nd=0,nn=0;
     visibleDates().forEach(function(d){
-      var k=key(d), st=marks[k]||"", b=document.createElement("button");
-      b.className="cell"+(d.getMonth()!==m?" other":"")+((d.getDay()===0||d.getDay()===6)?" we":"")+(st?" "+st:"");
-      var tag=st==="day"?cfg.dT:st==="night"?cfg.nT:"";
+      var k=key(d), st=marks[k]||"", hi=holidayInfo(k), b=document.createElement("button");
+      b.className="cell"+(d.getMonth()!==m?" other":"")+((d.getDay()===0||d.getDay()===6)?" we":"")+(st?" "+st:"")+(hi&&hi.labour?" holi":"")+(hi&&hi.choice&&!hi.labour?" choice":"");
+      var tag=st==="day"?cfg.dT:st==="night"?cfg.nT:(hi?(HOLI_SHORT[hi.name]||hi.name):"");
       b.innerHTML="<span>"+d.getDate()+"</span><span class='tag'></span>";
       b.lastChild.textContent=tag;
-      b.setAttribute("aria-label",(d.getMonth()+1)+"月"+d.getDate()+"日 "+(tag||"休息"));
+      var holTxt=hi?(hi.labour?hi.name+(hi.choice?"（僱主選擇）":""):hi.name+"（僱主可選，未選）"):"";
+      b.setAttribute("aria-label",(d.getMonth()+1)+"月"+d.getDate()+"日 "+(st==="day"?cfg.dT:st==="night"?cfg.nT:"休息")+(holTxt?" "+holTxt:""));
       b.onclick=function(){marks[k]=st===""?"day":st==="day"?"night":"";if(!marks[k])delete marks[k];saveMarks();render();};
       grid.appendChild(b);
-      if(st==="day")nd++; if(st==="night")nn++;
+      if(d.getMonth()===m){if(st==="day")nd++; if(st==="night")nn++;}
     });
-    var total=nd*hrs(cfg.dS,cfg.dE)+nn*hrs(cfg.nS,cfg.nE);
-    document.getElementById("summary").innerHTML="日更 <b>"+nd+"</b> 更　夜更 <b>"+nn+"</b> 更　共 <b>"+total+"</b> 小時";
-    document.getElementById("dl").disabled=(nd+nn)===0;
-    document.getElementById("share").disabled=(nd+nn)===0;
+    var hols=labourHolidaysInMonth(y,m), holH=hols.length*10;
+    var shown=holidaysInMonth(y,m);
+    var holBox=document.getElementById("hols");
+    if(!monthHolidayYearsKnown(y)){
+      holBox.hidden=false;
+      holBox.innerHTML="<h2>本月勞工假</h2><p class='muted'>勞工處目前公布的法定假日為 2020–2027 年，此年份尚未有官方日期。</p>";
+    }else if(shown.length){
+      holBox.hidden=false;
+      holBox.innerHTML="<h2>本月勞工假</h2><ul>"+shown.map(function(x){
+        var extra=x.info.choice?(x.info.labour?"（僱主選擇）":"（僱主可選，未選；不計工時）"):"";
+        return "<li>"+(m+1)+"月"+x.day+"日　"+x.info.name+extra+"</li>";
+      }).join("")+"</ul>";
+    }else{
+      holBox.hidden=false;
+      holBox.innerHTML="<h2>本月勞工假</h2><p class='muted'>本月沒有法定假日。</p>";
+    }
+    var shiftH=nd*hrs(cfg.dS,cfg.dE)+nn*hrs(cfg.nS,cfg.nE);
+    var total=shiftH+holH;
+    document.getElementById("summary").innerHTML="日更 <b>"+nd+"</b> 更　夜更 <b>"+nn+"</b> 更　勞工假 <b>"+hols.length+"</b> 日（+"+"<b>"+holH+"</b> 小時）　共 <b>"+total+"</b> 小時";
+    var canExport=visibleDates().some(function(d){return !!marks[key(d)]||!!labourHoliday(key(d));});
+    document.getElementById("dl").disabled=!canExport;
+    document.getElementById("share").disabled=!canExport;
   }
 
   function stamp(d,t){var p=t.split(":");return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(+p[0])+pad(+p[1])+"00"}
@@ -178,12 +272,20 @@ summary{cursor:pointer;font-weight:600}
     var L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//roster-tool//ZH","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
     var nowS=new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
     visibleDates().forEach(function(d){
-      var st=marks[key(d)]; if(!st)return;
+      var k=key(d), hol=labourHoliday(k);
+      if(hol){
+        var nday=new Date(d); nday.setDate(nday.getDate()+1);
+        L.push("BEGIN:VEVENT","UID:holiday-"+k+"@roster-tool","DTSTAMP:"+nowS,
+          "DTSTART;VALUE=DATE:"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()),
+          "DTEND;VALUE=DATE:"+nday.getFullYear()+pad(nday.getMonth()+1)+pad(nday.getDate()),
+          "SUMMARY:"+esc(hol.name),"END:VEVENT");
+      }
+      var st=marks[k]; if(!st)return;
       var s=st==="day"?cfg.dS:cfg.nS, e=st==="day"?cfg.dE:cfg.nE;
       // 跨日（例如夜更）結束日 +1；setDate 會自動處理月底→下月 1 號、12/31→翌年 1/1
       var ed=new Date(d); if(hrs(s,e)*60+toMin(s)>=1440) ed.setDate(ed.getDate()+1);
       // UID 只按日期，同一天改班次後重新匯入會更新而不是重複
-      L.push("BEGIN:VEVENT","UID:shift-"+key(d)+"@roster-tool","DTSTAMP:"+nowS,
+      L.push("BEGIN:VEVENT","UID:shift-"+k+"@roster-tool","DTSTAMP:"+nowS,
         "DTSTART:"+stamp(d,s),"DTEND:"+stamp(ed,e),"SUMMARY:"+esc(st==="day"?cfg.dT:cfg.nT),"END:VEVENT");
     });
     L.push("END:VCALENDAR"); return L.map(fold).join("\r\n")+"\r\n";
