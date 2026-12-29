@@ -80,7 +80,7 @@ summary{cursor:pointer;font-weight:600}
 <body>
 <main>
   <h1>更表轉行事曆</h1>
-  <p class="hint">點日子切換：日更 → 夜更 → 休息。選好後下載，匯入手機或 Google 行事曆。香港法定假日（勞工假）會標在日子上，每個勞工假在該月工時加 10 小時。</p>
+  <p class="hint">點日子切換：日更 → 夜更 → 休息。選好後下載，匯入手機或 Google 行事曆。香港法定假日（勞工假）會標在日子上，每個勞工假在該月工時加 10 小時。月結只計該月日子。</p>
 
   <div class="monthbar">
     <button class="nav" id="prev" aria-label="上個月">‹</button>
@@ -226,7 +226,7 @@ summary{cursor:pointer;font-weight:600}
       b.setAttribute("aria-label",(d.getMonth()+1)+"月"+d.getDate()+"日 "+(st==="day"?cfg.dT:st==="night"?cfg.nT:"休息")+(holTxt?" "+holTxt:""));
       b.onclick=function(){marks[k]=st===""?"day":st==="day"?"night":"";if(!marks[k])delete marks[k];saveMarks();render();};
       grid.appendChild(b);
-      if(st==="day")nd++; if(st==="night")nn++;
+      if(d.getMonth()===m){if(st==="day")nd++; if(st==="night")nn++;}
     });
     var hols=labourHolidaysInMonth(y,m), holH=hols.length*10;
     var shown=holidaysInMonth(y,m);
@@ -247,7 +247,7 @@ summary{cursor:pointer;font-weight:600}
     var shiftH=nd*hrs(cfg.dS,cfg.dE)+nn*hrs(cfg.nS,cfg.nE);
     var total=shiftH+holH;
     document.getElementById("summary").innerHTML="日更 <b>"+nd+"</b> 更　夜更 <b>"+nn+"</b> 更　勞工假 <b>"+hols.length+"</b> 日（+"+"<b>"+holH+"</b> 小時）　共 <b>"+total+"</b> 小時";
-    var canExport=(nd+nn)>0||visibleDates().some(function(d){return !!labourHoliday(key(d));});
+    var canExport=visibleDates().some(function(d){return !!marks[key(d)]||!!labourHoliday(key(d));});
     document.getElementById("dl").disabled=!canExport;
     document.getElementById("share").disabled=!canExport;
   }
